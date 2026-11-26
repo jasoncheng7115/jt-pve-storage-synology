@@ -112,12 +112,33 @@ for my $file (@files) {
         }
         next if $in_fence;
         next if $bare =~ /^\s*$/;
-        next if $bare =~ /^[#|]/;                       # heading or table row
+        # A TABLE ROW IS NOT ONE RUN OF PROSE, AND IT USED TO BE SKIPPED WHOLE.
+        #
+        # `next if $bare =~ /^[#|]/` sent every heading and every table row past
+        # all five rules. The register in docs/TESTING_zh-TW.md is almost
+        # nothing but table rows, so the largest body of Chinese prose in the
+        # project was never checked — including two bold runs that CommonMark
+        # cannot close, which rule 4 exists to find and which were rendering as
+        # literal asterisks. When a guard has a list, ask what is not on it; the
+        # list here was a line shape rather than a filename.
+        #
+        # Only rule 1 is genuinely inapplicable: a row cannot be a wrapped
+        # paragraph. The rest are flattened to what the reader sees, which for a
+        # row means each cell is rendered on its own: the padding spaces around
+        # a `|` are invisible and text in two different cells never touches. So
+        # the separators and their padding become `§`, the character this file
+        # already uses when it needs one belonging to none of the classes the
+        # rules inspect. Collapsing them to a space would have reported the
+        # padding as an un-wrapping artefact, and deleting them would have
+        # joined two cells into one adjacency — the same pair of mistakes rules
+        # 3, 4 and 5 each made once already.
+        my $is_row = ($bare =~ /^[#|]/);
+        $bare =~ s/\s*\|\s*/\x{00a7}/g if $bare =~ /^\|/;
 
         # 1. A wrap between two ideographs. Checked against the NEXT line,
         #    because that is where the rendered space appears. Markdown only:
         #    in HTML a newline inside a span is collapsed by the renderer.
-        if (!$html && $i < $#lines) {
+        if (!$html && !$is_row && $i < $#lines) {
             my $next = $lines[$i + 1];
             my $nbare = $next;
             $nbare =~ s/^(?:>\s*)+//;

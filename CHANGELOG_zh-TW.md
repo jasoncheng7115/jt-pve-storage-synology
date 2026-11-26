@@ -487,7 +487,7 @@
 |---|---|
 | Guest 從 LUN 開機 | 掛上 `sda1` 並把檔案系統擴充到填滿它 |
 | `vzdump` snapshot／stop／suspend | 13 秒／19 秒／15 秒，全部成功 |
-| `qmrestore` 到新 VMID、開機、驗證 | payload `md5`**完全相同** |
+| `qmrestore` 到新 VMID、開機、驗證 | payload `md5` **完全相同** |
 | 即時遷移 pve1 → pve2 → pve3 | 中斷 **5 毫秒**、然後 **87 毫秒**，`/proc/uptime` 全程連續 |
 | Guest 重新開機 | payload 完好 |
 | 三個節點、一個共用 storage | 全部 active，全部用複寫過來的憑證登入成功 |

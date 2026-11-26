@@ -178,7 +178,7 @@ qm clone 146 149 --name from-snapshot --snapname mysnapshot --full 0
 |---|---|---|---|
 | `max_iscsiluns` | **256** | 256 | 512 |
 | `max_iscsitrgs` | **128** | 128 | 256 |
-| `max_snapshot_per_lun` | 256 | *未公布* | 256 |
+| `max_snapshot_per_lun` | 256 | 「未公布」 | 256 |
 
 所以 NAS 的 API 和它自己的規格表**是一致的**；512 是整條產品線的上限，而 Synology 註明它依機型而異。更大的機型會回報更大的數字，更小的機型少到只有 **4 個**；重點是這個數字是看機型的，而且 NAS 會告訴你哪一個適用。附出處的完整表格在 [docs/LIMITS_zh-TW.md](docs/LIMITS_zh-TW.md)。
 
