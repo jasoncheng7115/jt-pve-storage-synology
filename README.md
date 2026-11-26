@@ -233,7 +233,7 @@ rolled back repeatedly.
 
 | | |
 |---|---|
-| DSM | **7.0 or later**. **7.1.1**, **7.3.2** and **7.4.1** are verified. Dual-controller DSM UC is **refused**, not approximated. See below — the version is a floor, not the decision |
+| DSM | **7.0 or later**. **7.1.1**, **7.3.2** and **7.4.1** are verified. Dual-controller DSM UC is **warned about**, not approximated. See below — the version is a floor, not the decision |
 | Volume | **Btrfs.** Snapshots exist only for a thin LUN on Btrfs — an ext4 volume is refused when the storage is added, rather than failing at the first snapshot |
 | Model | One with iSCSI target support and enough free space. **The LUN ceiling is per-model and small on some of them** — a DS425+ or any J/Value model publishes **4 LUNs**, which is four virtual disks for the whole storage. Sourced table: [docs/LIMITS.md](docs/LIMITS.md) |
 | Network | HTTPS to DSM (5001). Plain HTTP is refused |
@@ -266,6 +266,31 @@ matters more than the number:
 So an entry-level NAS running 7.2 may still be unusable, and a check that only
 read the version would not say why. The plugin gates on all four and names the
 one that failed.
+
+### The SAN view in Proxmox VE 9.3 can wipe a LUN
+
+Proxmox VE 9.3 lists the LUNs a node can see and offers to wipe one. It refuses
+wherever it recognises the LUN as in use, and one of those checks reads a
+storage's `target` property. **This plugin has no such property**: the target
+name is derived from the storage id rather than written into the configuration.
+So a `synologysan` LUN is never recognised through the storage configuration,
+and what is left protecting it is the node's own state.
+
+On the node where the guest runs, the open device stops the wipe. On any other
+node nothing in that list applies, and because the target is shared **every node
+lists every LUN of the storage**. The plugin has no hook with which to declare
+ownership to that view, so: **identify a LUN in SAN Manager before wiping it**.
+
+<details>
+<summary>What the wipe does refuse, and where this was read</summary>
+
+LVM on the LUN, a storage whose configuration names the same iSCSI target, an
+NVMe-oF subsystem, a mounted filesystem, a device-mapper device layered on top,
+and a process holding the device open, which is what a running guest is.
+
+Read from the Proxmox VE 9.3 storage sources, not run on a 9.3 node. The
+register entry is R-29 in [docs/TESTING.md](docs/TESTING.md).
+</details>
 
 ## The LUN ceiling, and what happens when you reach it
 

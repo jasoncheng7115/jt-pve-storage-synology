@@ -6,6 +6,65 @@ The register of what has been verified against real hardware, and what has not,
 is [docs/TESTING.md](docs/TESTING.md) — it is more useful than this file for
 deciding whether to trust a given release.
 
+## [Unreleased]
+
+Proxmox VE 9.3 raised the storage API to 17 and added a SAN view that can wipe a
+LUN. Read from the shipped `libpve-storage-perl` 9.1.26; no node here runs 9.3
+yet, so nothing below has been driven on one.
+
+### Fixed
+
+- **`volume_export` announced the size the NAS reports and then sent the node's
+  block device.** Those are the same number only once the node's multipath map has
+  caught up, and a map that has not is this project's own failure rather than a
+  hypothetical: `multipathd resize map` exits 0 on a map it left alone. Proxmox VE
+  9.2 tolerated a stream that disagreed with its header; 9.3's `import_raw_stream`
+  counts the bytes and dies in either direction, so the mismatch would have arrived
+  as a complaint about the stream on the **destination** storage, naming neither the
+  map nor the resize behind it. The header now carries the size of the map that
+  `dd` is about to read, the two are compared before a byte is sent, and a size
+  that cannot be read is refused rather than treated as agreement. The lookup also
+  moved into a scope of its own, so the DSM session is released before the transfer
+  starts instead of being held for the length of a multi-gigabyte copy.
+- **A `raw+size` import accepted a stream that stopped early.** `dd` treats any end
+  of its input as success, so a migration whose source node or network went away was
+  written as far as it got and then reported as a finished import, with Proxmox VE
+  recording the disk as imported. The amount written is now read back from `dd`'s own
+  summary under `LC_ALL=C` and checked against the length the stream's header
+  announced; a short or over-long stream fails the import, which frees the
+  half-written disk through the cleanup that was already there.
+- **The note on `APIVERSION_MAX` named the wrong version.** It said 15 was
+  `get_identity`, which is 14 — a wrong label in the one place somebody checks
+  before raising the number. Each version from 14 to 17 is now written out against
+  what this plugin actually implements.
+- **The requirements table said dual-controller DSM UC is refused.** The plugin
+  **warns**, which the same page said four sections further down. The site had
+  already been corrected; both READMEs had not.
+
+### Changed
+
+- **The storage API version claimed now goes up to 17**, which stops Proxmox VE 9.3
+  asking for an upgrade on every load. Nothing was needed for it: 15's additions
+  belong to `snapshot-as-volume-chain`, which is not offered, and `volume_resize`
+  already refuses a snapshot outright; 16's own note exempts a plugin that
+  implements `alloc_image` and `rename_volume` without calling the base
+  implementation, and there is no `SUPER::` call anywhere in this plugin; and 17
+  accepts the `images` that `parse_volname` answers, because
+  `PVE::Storage::Common::vtype_matches` maps the three new volume types onto it.
+  The version is still negotiated against the node and never hardcoded.
+
+### Documentation
+
+- **Proxmox VE 9.3's SAN view can offer a LUN of this storage for wiping, and that
+  is worth knowing before upgrading.** Its guard against wiping a LUN a storage is
+  using reads that storage's `target` property, and this plugin has none: the target
+  name is derived from the storage id rather than written into the configuration. So
+  the protection that remains is the node's own state. On the node running the guest,
+  the open device refuses the wipe; on any other node it does not, and because the
+  target is shared every node lists every LUN of the storage. There is no hook
+  through which the plugin could declare ownership, so both READMEs and the site now
+  say to identify a LUN in SAN Manager before wiping it. Register entry R-29.
+
 ## [0.9.4] - 2026-08-12
 
 ### Verified

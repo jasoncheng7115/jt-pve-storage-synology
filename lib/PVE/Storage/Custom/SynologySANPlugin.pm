@@ -58,7 +58,26 @@ my $HEALTH  = 'PVE::Storage::Custom::Synology::Health';
 # APIVER twice inside its 9.1 point releases, so a fixed number is wrong
 # somewhere by construction.
 use constant APIVERSION_MIN => 10;
-use constant APIVERSION_MAX => 15;   # get_identity. Raise only after implementing the delta.
+# Raised only after reading each version's delta against this file. The label
+# on this line used to say 15 was `get_identity`, which is 14 — a wrong note in
+# the one place someone checks before raising the number.
+#
+#   14  get_identity. Implemented.
+#   15  volume_resize takes a $snapname, and volume_snapshot_info returns
+#       `virtual-size`. Both belong to `snapshot-as-volume-chain`, which this
+#       plugin does not offer: volume_resize refuses a $snapname outright, which
+#       is what the changelog asks of a plugin without that option, and nothing
+#       reads `virtual-size` unless it is set.
+#   16  the format helpers (volname_for_format, get_parsed_format and the rest).
+#       Its own note: a plugin implementing alloc_image and rename_volume
+#       WITHOUT calling the base implementation is unaffected. There is no
+#       SUPER:: call anywhere in this file.
+#   17  the vm-vol/vm-state/ct-vol volume types, which parse_volname may go on
+#       answering as `images` — PVE::Storage::Common::vtype_matches maps the
+#       three onto it, and list_volumes is still only called with `images` and
+#       `rootdir`. `isolate-properties` is opt-in and must NOT be set by a
+#       plugin that also reports an older version, so it stays unset.
+use constant APIVERSION_MAX => 17;
 
 sub api {
     my $ver = eval { PVE::Storage::APIVER() };
@@ -769,6 +788,21 @@ sub filesystem_path {
 # names the map mpathX and /dev/mapper/<wwid> does not exist at all. The related
 # projects return that path; here it would simply be absent. The dm-uuid link is
 # always present, whatever naming policy the node's administrator chose.
+# The node's device for a LUN object, and the WWID it was derived from.
+#
+# path() wants only the path. volume_export wants the WWID too, because the one
+# way to ask how big THIS NODE thinks the disk is is to ask the map by WWID —
+# and it must not call path() to get there, because that would be a second DSM
+# session for a LUN it has already looked up.
+sub _device_for_lun {
+    my ($class, $storeid, $name, $obj) = @_;
+
+    my $wwid = PVE::Storage::Custom::Synology::LUN::wwid_for_uuid($obj->{uuid});
+    my $path = PVE::Storage::Custom::Synology::Multipath::dm_uuid_path($wwid)
+        or die "storage '$storeid': could not derive a device path for '$name'\n";
+    return ($path, $wwid);
+}
+
 sub path {
     my ($class, $scfg, $volname, $storeid, $snapname) = @_;
 
@@ -785,9 +819,7 @@ sub path {
         or die "storage '$storeid': there is no LUN named '$name' on the NAS\n";
     $api->logout;
 
-    my $wwid = PVE::Storage::Custom::Synology::LUN::wwid_for_uuid($obj->{uuid});
-    my $path = PVE::Storage::Custom::Synology::Multipath::dm_uuid_path($wwid)
-        or die "storage '$storeid': could not derive a device path for '$name'\n";
+    my ($path) = $class->_device_for_lun($storeid, $name, $obj);
 
     # ($path, $vmid, $vtype) — what RBDPlugin and ZFSPoolPlugin return, and what
     # PVE actually consumes. `qm destroy` calls path() in list context and
@@ -855,10 +887,56 @@ sub volume_export {
       . " back to it, or clone it into a disk of its own first\n"
         if defined $snapshot || defined $base_snapshot;
 
-    my $path = $class->path($scfg, $volname, $storeid);
-    my $size = $class->volume_size_info($scfg, $storeid, $volname);
+    my $name = PVE::Storage::Custom::Synology::Naming::lun_name($storeid, $volname);
 
-    PVE::Storage::Plugin::write_common_header($fh, $size);
+    # One lookup, in a scope of its own: $api and $lun are the only references
+    # to the DSM session, so leaving this block logs out BEFORE the transfer
+    # starts. Holding a session open for the minutes a multi-gigabyte disk takes
+    # would occupy one for the whole copy, and a die in here releases it too.
+    my ($path, $wwid, $nas_size);
+    {
+        my $api = $class->_api($storeid, $scfg);
+        my $lun = $class->_lun($api);
+        my $obj = eval { $lun->get($name) };
+        my $err = $@;
+
+        die "storage '$storeid': could not read '$name' before exporting it"
+          . " — $err" if $err;
+        die "storage '$storeid': there is no LUN named '$name' on the NAS\n"
+            if !$obj;
+
+        $nas_size = $obj->{size};
+        ($path, $wwid) = $class->_device_for_lun($storeid, $name, $obj);
+    }
+
+    # THE HEADER HAS TO DESCRIBE THE STREAM, AND ONLY THE NODE KNOWS THAT.
+    #
+    # `dd` with no count= sends exactly as many bytes as the block device holds,
+    # while volume_size_info answers from the NAS. Those two agree only once the
+    # node's map has caught up, and a map that has not is this project's own
+    # failure rather than a hypothetical: `multipathd resize map` exits 0 on a
+    # map it left alone, which is bug 8 and R-27.
+    #
+    # Proxmox VE 9.2 tolerated a stream that disagreed with its header. 9.3's
+    # import_raw_stream counts the bytes and dies in either direction, so the
+    # mismatch surfaces on the DESTINATION storage as a short or over-long
+    # stream — naming neither the map nor the resize that caused it. Refuse here
+    # instead, where the two numbers are both in hand.
+    #
+    # map_size_bytes is three-valued in this project's usual sense: undef means
+    # the size could not be read, which is never "it agrees".
+    my $have = PVE::Storage::Custom::Synology::Multipath::map_size_bytes($wwid);
+    die "storage '$storeid': cannot export '$name' — the size of its multipath"
+      . " map could not be read on this node, so nothing here can tell whether"
+      . " the stream would match the header it is sent with\n"
+        if !defined $have;
+    die "storage '$storeid': cannot export '$name' — the NAS reports $nas_size"
+      . " bytes and this node's multipath map carries $have. The map has not"
+      . " followed a resize; run the resize again, or detach and re-attach the"
+      . " disk, before exporting it\n"
+        if $have != $nas_size;
+
+    PVE::Storage::Plugin::write_common_header($fh, $have);
     run_command([ 'dd', "if=$path", 'bs=4k', 'status=none' ],
         output => '>&' . fileno($fh));
     return;
@@ -885,8 +963,39 @@ sub volume_import {
     my $ok = eval {
         $class->activate_volume($storeid, $scfg, $name);
         my $path = $class->path($scfg, $name, $storeid);
-        run_command([ 'dd', "of=$path", 'bs=4k', 'conv=fsync', 'status=none' ],
-            input => '<&' . fileno($fh));
+        # `dd` TAKES ANY END OF ITS INPUT AS SUCCESS.
+        #
+        # So a stream cut off halfway — a migration whose source node or network
+        # went away — was written as far as it got and then reported as a
+        # complete import, and PVE records the disk as imported. Proxmox VE 9.3
+        # added this same check to its own raw+size import; there is no reason
+        # for this plugin to be the end that does not make it.
+        #
+        # The count comes from dd's own summary, which means NOT suppressing it
+        # and reading it under LC_ALL=C: coreutils ships translations and these
+        # nodes are as likely to run zh_TW as en_US (rule 27, in the one place
+        # the command runner does not cover).
+        my $copied;
+        {
+            local $ENV{LC_ALL} = 'C';
+            run_command([ 'dd', "of=$path", 'bs=4k', 'conv=fsync' ],
+                input   => '<&' . fileno($fh),
+                errfunc => sub {
+                    my ($line) = @_;
+                    $copied = $1 if $line =~ m/\A([0-9]+) bytes?\b.*\bcopied\b/;
+                    print STDERR "$line\n";
+                },
+            );
+        }
+        if (!defined $copied) {
+            warn "storage '$storeid': dd did not report how much of the stream"
+              . " reached '$name', so its length was not checked\n";
+        } elsif ($copied < $size) {
+            die "the stream ended after $copied of $size bytes\n";
+        } elsif ($copied > $size) {
+            die "the stream carried $copied bytes where its header announced"
+              . " $size\n";
+        }
         1;
     };
     if (!$ok) {

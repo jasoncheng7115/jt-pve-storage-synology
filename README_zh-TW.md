@@ -145,7 +145,7 @@ qm clone 146 149 --name from-snapshot --snapname mysnapshot --full 0
 
 | | |
 |---|---|
-| DSM | **7.0 以上**，已驗證 **7.1.1**、**7.3.2** 與 **7.4.1**。雙控制器的 DSM UC 會被**拒絕**，不會假裝支援。見下——版本號只是門檻，不是判準 |
+| DSM | **7.0 以上**，已驗證 **7.1.1**、**7.3.2** 與 **7.4.1**。雙控制器的 DSM UC 會**發出警告**，不會假裝支援。見下——版本號只是門檻，不是判準 |
 | 儲存空間 | **Btrfs**。快照只存在於 Btrfs 上的精簡 LUN：ext4 的儲存空間在加入 storage 時就被拒絕，而不是等到第一次拍快照才失敗 |
 | 型號 | 支援 iSCSI target 且有足夠可用空間者。**LUN 上限是看機型的，而且某些機型很小**：DS425+ 或任何 J／Value 機型公布的是 **4 個 LUN**，也就是整個 storage 只有四顆虛擬磁碟。附出處的表格：[docs/LIMITS_zh-TW.md](docs/LIMITS_zh-TW.md) |
 | 網路 | 以 HTTPS 連到 DSM（5001）。純 HTTP 一律拒絕 |
@@ -167,6 +167,20 @@ qm clone 146 149 --name from-snapshot --snapname mysnapshot --full 0
 | 儲存空間是不是 **Btrfs** | 比 DSM 版本更嚴的限制：**Btrfs 支援是看機型的**，沒有 Btrfs 的入門機不管哪一版 DSM 都拍不出快照 |
 
 所以一台跑 7.2 的入門機仍然可能不能用，而只讀版本號的檢查不會說出原因。plugin 會四項全查，並指出是哪一項不過。
+
+### Proxmox VE 9.3 的 SAN 檢視可以抹除 LUN
+
+Proxmox VE 9.3 會列出節點看得到的 LUN，並提供抹除。凡是它認得出來正在使用的，它都會拒絕，而其中一項檢查讀的是 storage 的 `target` 屬性。**這個 plugin 沒有這個屬性**：target 名稱是從 storage id 推出來的，不會寫進設定檔。所以 `synologysan` 的 LUN 永遠不會透過 storage 設定被認出來，剩下保護它的只有節點自己的狀態。
+
+在 guest 正在運行的那個節點上，開著的裝置會擋住抹除。在其他任何節點上，那份清單裡沒有一項成立，而且因為 target 是共用的，**每個節點都會列出這個 storage 的每一顆 LUN**。plugin 這邊沒有任何掛鉤可以對那個檢視宣告所有權，所以：**抹除之前請先在 SAN Manager 裡確認那顆 LUN 是哪一顆**。
+
+<details>
+<summary>抹除實際會拒絕哪些情況，以及這些是從哪裡讀來的</summary>
+
+LUN 上面有 LVM、有 storage 的設定指向同一個 iSCSI target、有 NVMe-oF 子系統、有已掛接的檔案系統、上面疊了 device-mapper 裝置，以及有行程正開著這個裝置，而運行中的 guest 就是最後這一項。
+
+這是從 Proxmox VE 9.3 的 storage 原始碼讀出來的，沒有在 9.3 節點上實際跑過。驗證紀錄的編號是 [docs/TESTING_zh-TW.md](docs/TESTING_zh-TW.md) 的 R-29。
+</details>
 
 ## LUN 數量上限，以及達到上限時的行為
 
