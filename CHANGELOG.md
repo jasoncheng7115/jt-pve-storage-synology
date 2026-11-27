@@ -46,13 +46,15 @@ read from the shipped `libpve-storage-perl` rather than run.
 - **The storage dialog now has field labels, a display name and an advanced
   section.** Proxmox VE 9.3 returns a plugin's whole schema from
   `GET /plugins/storage/plugin`, so what a plugin declares for the dialog can be
-  read back instead of taken on trust, and this plugin declared none of it: every
-  `syno-` option showed its raw property name, and all eighteen of them sat in one
-  flat list. Four are what an operator has to supply and the rest now fold into the
+  read back instead of taken on trust, and this plugin declared none of it. A
+  property with no title gets its name run through a title-caser, so the dialog
+  read `Syno Iqn Prefix` and `Syno Tls Ca`, and all eighteen sat in one flat
+  list. Four are what an operator has to supply and the rest now fold into the
   advanced section; the device token DSM issues after a one-time-code login is
   hidden, because there is nothing there for anyone to type. None of it can affect
   a cluster running mixed versions: it belongs to the plugin's code rather than to
   `storage.cfg`, so a node on an older release neither reads it nor writes it.
+  Checked by opening the dialog, not only by reading the schema back.
 
 ### Changed
 
