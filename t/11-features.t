@@ -189,4 +189,72 @@ subtest 'activate_volume tolerates a snapname, path() still refuses one' => sub 
          'path() still looks at the snapname rather than ignoring it');
 };
 
+# --- the storage dialog is a declaration too --------------------------------
+#
+# `plugindata`'s labels and its basic/advanced split are the same KIND of claim
+# as the feature table above: PVE acts on them without checking them, and a key
+# naming a property that does not exist does nothing at all and says nothing.
+# On 9.3 the result is readable from `GET /plugins/storage/plugin`, but that
+# needs a 9.3 node and this suite runs anywhere, so the claim is pinned here.
+
+subtest 'every option an operator can set carries a label, and the sets name real properties' => sub {
+    my $nocomment = $src;
+    $nocomment =~ s/^\s*#.*$//mg;    # a comment mentioning a property is not a declaration
+
+    my ($options) = $nocomment =~ /\nsub options \{(.*?)\n\}/s;
+    ok(defined $options, 'found options');
+    my %option = map { $_ => 1 } ($options =~ /'?([\w-]+)'?\s*=>\s*\{/g);
+    ok(scalar(keys %option) > 20, 'and it has the options in it');
+
+    my ($props) = $nocomment =~ /\nsub properties \{(.*?)\n\}/s;
+    ok(defined $props, 'found properties');
+
+    # Each property's own block, so a title is matched against the property it
+    # belongs to rather than against the file.
+    my %prop;
+    while ($props =~ /^        '([\w-]+)' => \{(.*?)^        \},$/msg) {
+        $prop{$1} = $2;
+    }
+    is(scalar(keys %prop), 18, 'all eighteen syno-* properties were parsed');
+
+    for my $name (sort keys %prop) {
+        like($prop{$name}, qr/title => "/,
+             "$name has a title: without one the dialog shows the raw property name");
+    }
+
+    my $extract = sub {
+        my ($key) = @_;
+        my ($block) = $nocomment =~ /'$key' => \{(.*?)\n        \},/s;
+        return {} if !defined $block;
+        return { map { $_ => 1 } ($block =~ /'?([\w-]+)'?\s*=> 1/g) };
+    };
+    my $advanced = $extract->('advanced-properties');
+    my $hidden   = $extract->('hidden-properties');
+
+    ok(scalar(keys %$advanced) > 0, 'something is folded into the advanced section');
+
+    # A key naming a property that is not an option is inert, which is this
+    # project's signature failure: it reports nothing and does nothing.
+    for my $name (sort keys %$advanced) {
+        ok($option{$name}, "advanced-properties names a real option: $name");
+    }
+    for my $name (sort keys %$hidden) {
+        ok($option{$name}, "hidden-properties names a real option: $name");
+    }
+
+    # And the other direction: a new property must be classified deliberately,
+    # not land in the basic dialog because nobody came back here.
+    my %basic = map { $_ => 1 } qw(syno-portal syno-username syno-password syno-location);
+    for my $name (sort grep { /^syno-/ } keys %option) {
+        ok($basic{$name} || $advanced->{$name} || $hidden->{$name},
+           "$name is basic, advanced or hidden on purpose");
+    }
+
+    my ($display) = $nocomment =~ /'display-name' => '([^']+)'/;
+    ok(defined $display, 'the type has a display name');
+    unlike($display, qr/iscsi/i,
+           'and it names no protocol — syno-protocol exists so another one can be'
+         . ' added without a new storage type, and a label would outlive that');
+};
+
 done_testing();

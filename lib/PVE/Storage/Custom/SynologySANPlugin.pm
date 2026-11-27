@@ -95,6 +95,58 @@ sub plugindata {
         content => [ { images => 1, rootdir => 1 }, { images => 1 } ],
         format  => [ { raw => 1 }, 'raw' ],
 
+        # The labels the storage dialog shows, and what it folds away.
+        #
+        # Measurable rather than promised: on 9.3
+        # `GET /plugins/storage/plugin` returns every type's whole schema, so
+        # what this declares can be read back instead of taken on trust. The
+        # shape coming out is NOT the shape written here — `display-name`
+        # arrives at the top level of the type's object and the two property
+        # sets arrive as per-property `x-advanced`/`x-hidden` flags — which is
+        # the easy thing to get backwards when checking one against the other.
+        #
+        # Safe on a mixed-version cluster, unlike a new PROPERTY: `plugindata`
+        # is code and never `storage.cfg`, so no node writes it and no older
+        # plugin's `write_config` can drop it. A 9.2 node reads none of these
+        # keys at all, and `plugindata` is only ever looked up by name.
+        meta => {
+            # No protocol in the label, for the same reason the type name
+            # carries none (ADR-013): `syno-protocol` exists so that another
+            # one can be added without a new storage type, and a label saying
+            # iSCSI would outlive its own truth.
+            'display-name' => 'Synology SAN',
+        },
+
+        # Four properties are all an operator must supply; everything else has a
+        # default that works or is for a case they do not have. Folding the rest
+        # away is what makes the dialog readable, and `syno-location` stays in
+        # the basic set because getting it wrong is refused at add time (it must
+        # be Btrfs) rather than later.
+        'advanced-properties' => {
+            'syno-port'           => 1,
+            'syno-otp'            => 1,
+            'syno-protocol'       => 1,
+            'syno-target-mode'    => 1,
+            'syno-iqn-prefix'     => 1,
+            'syno-chap-username'  => 1,
+            'syno-chap-password'  => 1,
+            'syno-ssl-verify'     => 1,
+            'syno-tls-ca'         => 1,
+            'syno-data-portals'   => 1,
+            'syno-status-timeout' => 1,
+            'syno-min-free'       => 1,
+            'syno-no-path-retry'  => 1,
+        },
+        'hidden-properties' => {
+            # DSM issues this token itself after a one-time-code login and the
+            # plugin stores it. An operator has nothing to type here, and a
+            # field inviting them to paste a credential they cannot know is
+            # worse than no field.
+            'syno-device-id' => 1,
+            # Every block storage plugin in PVE hides it.
+            bwlimit          => 1,
+        },
+
         # WITHOUT THIS THE DSM PASSWORD IS WRITTEN INTO /etc/pve/storage.cfg.
         #
         # That file is `root:www-data 0640`, and — worse — a property PVE does not
@@ -243,6 +295,7 @@ push @PVE::Storage::Plugin::SHARED_STORAGE, 'synologysan';
 sub properties {
     return {
         'syno-portal' => {
+            title => "DSM Address",
             description => "DSM management address. A comma-separated list is"
                          . " tried in order and rotated on failure — use the"
                          . " cluster IP for Synology HA, or both controller"
@@ -250,19 +303,23 @@ sub properties {
             type => 'string',
         },
         'syno-port' => {
+            title => "DSM Port",
             description => "DSM port.",
             type => 'integer', minimum => 1, maximum => 65535, default => 5001,
         },
         'syno-username' => {
+            title => "DSM Account",
             description => "DSM account. Do not use the primary admin account;"
                          . " see docs/DSM-ACCOUNT.md.",
             type => 'string',
         },
         'syno-password' => {
+            title => "Password",
             description => "Password for the DSM account.",
             type => 'string',
         },
         'syno-otp' => {
+            title => "One-Time Code",
             description => "One-time code, for an account with two-factor"
                          . " authentication. Needed once: the device token DSM"
                          . " issues is stored and this option can then be"
@@ -270,23 +327,27 @@ sub properties {
             type => 'string', optional => 1,
         },
         'syno-device-id' => {
+            title => "Device Token",
             description => "Device token from an earlier one-time-code login."
                          . " Set automatically; treat it as a credential.",
             type => 'string', optional => 1,
         },
         'syno-location' => {
+            title => "DSM Volume",
             description => "DSM volume that holds the LUNs, e.g. /volume1."
                          . " Must be Btrfs: a thin LUN only supports snapshots"
                          . " on Btrfs.",
             type => 'string',
         },
         'syno-protocol' => {
+            title => "Protocol",
             description => "SAN protocol. Only iSCSI is implemented; the option"
                          . " exists so that adding another one later does not"
                          . " require a new storage type.",
             type => 'string', enum => [ 'iscsi' ], default => 'iscsi',
         },
         'syno-target-mode' => {
+            title => "Target Mode",
             description => "'shared' puts every LUN of this storage on one"
                          . " target, which is the default because a NAS allows"
                          . " far fewer targets than LUNs. 'per-volume' isolates"
@@ -294,41 +355,49 @@ sub properties {
             type => 'string', enum => [ 'shared', 'per-volume' ], default => 'shared',
         },
         'syno-iqn-prefix' => {
+            title => "IQN Prefix",
             description => "Prefix for generated target IQNs.",
             type => 'string', default => 'iqn.2000-01.com.synology:', optional => 1,
         },
         'syno-chap-username' => {
+            title => "CHAP Username",
             description => "CHAP username. DSM has no per-host LUN masking this"
                          . " project has been able to verify, so CHAP is the"
                          . " access control it relies on.",
             type => 'string', optional => 1,
         },
         'syno-chap-password' => {
+            title => "CHAP Password",
             description => "CHAP password.",
             type => 'string', optional => 1,
         },
         'syno-ssl-verify' => {
+            title => "Verify Certificate",
             description => "Verify the DSM certificate. Off by default because"
                          . " DSM ships a self-signed one and a default nobody"
                          . " can use protects nobody.",
             type => 'boolean', default => 0,
         },
         'syno-tls-ca' => {
+            title => "CA Certificate",
             description => "CA certificate file, for syno-ssl-verify.",
             type => 'string', optional => 1,
         },
         'syno-data-portals' => {
+            title => "Data Addresses",
             description => "iSCSI data addresses, comma-separated. Defaults to"
                          . " the management address. Two portals on one subnet"
                          . " need iface binding to be genuinely redundant.",
             type => 'string', optional => 1,
         },
         'syno-status-timeout' => {
+            title => "Health Timeout (s)",
             description => "Timeout in seconds for the health path, which runs"
                          . " every few seconds per node.",
             type => 'integer', minimum => 1, maximum => 60, default => 5,
         },
         'syno-min-free' => {
+            title => "Minimum Free (GiB)",
             description => "Refuse to allocate when the DSM volume has less"
                          . " than this many GiB free. Thin LUNs can overcommit"
                          . " a volume, and a full Btrfs volume affects every VM"
@@ -336,6 +405,7 @@ sub properties {
             type => 'integer', minimum => 0, default => 10,
         },
         'syno-no-path-retry' => {
+            title => "No Path Retry",
             description => "multipath no_path_retry. A number, never 'queue':"
                          . " queueing turns the loss of every path into a hang"
                          . " nothing can recover from.",

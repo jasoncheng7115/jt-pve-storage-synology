@@ -6,7 +6,7 @@
 
 ## [Unreleased]
 
-Proxmox VE 9.3 把儲存 API 提高到 17，並新增了一個可以抹除 LUN 的 SAN 檢視。以下都是讀 `libpve-storage-perl` 9.1.26 的程式碼得到的，這裡還沒有任何一台節點跑 9.3，所以沒有一項在上面實際驅動過。
+Proxmox VE 9.3 把儲存 API 提高到 17，並新增了一個可以抹除 LUN 的 SAN 檢視。已經在 9.3 節點上驅動過的，都在各自的條目裡寫明；其餘的是讀 `libpve-storage-perl` 的程式碼得到的，沒有實際跑過。
 
 ### 已修正
 
@@ -15,13 +15,17 @@ Proxmox VE 9.3 把儲存 API 提高到 17，並新增了一個可以抹除 LUN �
 - **`APIVERSION_MAX` 上的註解寫錯了版本**。它寫 15 是 `get_identity`，但那是 14，而這一行正是別人要提高這個數字之前唯一會看的地方。現在 14 到 17 每一版都對照這個 plugin 實際實作了什麼逐條寫出來。
 - **系統需求表寫雙控制器的 DSM UC 會被拒絕**。plugin 是**發出警告**，而同一頁往下四節自己就這樣寫。網站那邊已經修過，兩份 README 沒有。
 
+### 新增
+
+- **storage 對話框現在有欄位標籤、顯示名稱，以及進階區**。Proxmox VE 9.3 的 `GET /plugins/storage/plugin` 會回傳 plugin 的整份結構，所以一個 plugin 為對話框宣告了什麼，可以讀回來核對，不必當成承諾；而這個 plugin 一項都沒宣告：每個 `syno-` 選項顯示的是原始屬性名稱，十八個全部列在同一層。其中四個是操作者必須填的，其餘現在收進進階區；DSM 在一次性驗證碼登入之後發出的裝置權杖則隱藏起來，因為那裡沒有東西需要任何人輸入。這些都不會影響版本混合的叢集：它屬於 plugin 的程式碼，不屬於 `storage.cfg`，所以跑舊版的節點既不會讀它，也不會寫它。
+
 ### 變更
 
 - **宣告的儲存 API 版本上限提高到 17**，Proxmox VE 9.3 就不會每次載入都要求升級。為此不需要改任何東西：15 新增的東西屬於 `snapshot-as-volume-chain`，這個 plugin 不提供，而 `volume_resize` 本來就直接拒絕快照；16 自己的說明就排除了「實作 `alloc_image` 與 `rename_volume` 而不呼叫基底實作」的 plugin，而這個 plugin 整份檔案沒有一個 `SUPER::`；17 則接受 `parse_volname` 回答的 `images`，因為 `PVE::Storage::Common::vtype_matches` 會把三個新的 volume 類型對應到它。版本仍然是對節點協商出來的，從不寫死。
 
 ### 文件
 
-- **Proxmox VE 9.3 的 SAN 檢視可能把這個 storage 的 LUN 列為可抹除，升級之前值得先知道**。它用來避免抹掉某個 storage 正在用的 LUN 的那道防護，讀的是那個 storage 的 `target` 屬性，而這個 plugin 沒有：target 名稱是從 storage id 推出來的，不會寫進設定檔。所以剩下的保護只有節點自己的狀態。在跑著那台 guest 的節點上，開著的裝置會拒絕抹除；在其他任何節點上不會，而且因為 target 是共用的，每個節點都會列出這個 storage 的每一顆 LUN。plugin 這邊沒有任何掛鉤可以宣告所有權，所以兩份 README 和網站現在都寫明：抹除之前先在 SAN Manager 裡確認那顆 LUN 是哪一顆。驗證紀錄編號 R-29。
+- **Proxmox VE 9.3 的 SAN 檢視可能把這個 storage 的 LUN 列為可抹除，升級之前值得先知道**。它用來避免抹掉某個 storage 正在用的 LUN 的那道防護，讀的是那個 storage 的 `target` 屬性，而這個 plugin 沒有：target 名稱是從 storage id 推出來的，不會寫進設定檔。所以剩下的保護只有節點自己的狀態。在跑著那台 guest 的節點上，開著的裝置會拒絕抹除；在其他任何節點上不會，而且因為 target 是共用的，每個節點都會列出這個 storage 的每一顆 LUN。那一項檢查讀的就是這個屬性，所以缺的是一個宣告，不是一套機制；但兩種 target 模式裡有一種是每顆磁碟一個 target，單一個值描述不了。兩份 README 和網站都寫明：抹除之前先在 SAN Manager 裡確認那顆 LUN 是哪一顆。驗證紀錄編號 R-29。
 
 ## [0.9.4] - 2026-08-12
 

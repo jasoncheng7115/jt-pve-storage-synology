@@ -172,7 +172,7 @@ qm clone 146 149 --name from-snapshot --snapname mysnapshot --full 0
 
 Proxmox VE 9.3 會列出節點看得到的 LUN，並提供抹除。凡是它認得出來正在使用的，它都會拒絕，而其中一項檢查讀的是 storage 的 `target` 屬性。**這個 plugin 沒有這個屬性**：target 名稱是從 storage id 推出來的，不會寫進設定檔。所以 `synologysan` 的 LUN 永遠不會透過 storage 設定被認出來，剩下保護它的只有節點自己的狀態。
 
-在 guest 正在運行的那個節點上，開著的裝置會擋住抹除。在其他任何節點上，那份清單裡沒有一項成立，而且因為 target 是共用的，**每個節點都會列出這個 storage 的每一顆 LUN**。plugin 這邊沒有任何掛鉤可以對那個檢視宣告所有權，所以：**抹除之前請先在 SAN Manager 裡確認那顆 LUN 是哪一顆**。
+在 guest 正在運行的那個節點上，開著的裝置會擋住抹除。在其他任何節點上，那份清單裡沒有一項成立，而且因為 target 是共用的，**每個節點都會列出這個 storage 的每一顆 LUN**。那一項檢查讀的就是一個屬性，所以缺的是一個宣告，不是一套機制；但兩種 target 模式裡有一種是每顆磁碟一個 target，單一個值描述不了。所以：**抹除之前請先在 SAN Manager 裡確認那顆 LUN 是哪一顆**。
 
 <details>
 <summary>抹除實際會拒絕哪些情況，以及這些是從哪裡讀來的</summary>

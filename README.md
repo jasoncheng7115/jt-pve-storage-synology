@@ -278,8 +278,9 @@ and what is left protecting it is the node's own state.
 
 On the node where the guest runs, the open device stops the wipe. On any other
 node nothing in that list applies, and because the target is shared **every node
-lists every LUN of the storage**. The plugin has no hook with which to declare
-ownership to that view, so: **identify a LUN in SAN Manager before wiping it**.
+lists every LUN of the storage**. The check reads a property, so what is missing is a declaration rather than
+a mechanism; one of the two target modes puts a separate target on every disk,
+and no single value describes it. So: **identify a LUN in SAN Manager before wiping it**.
 
 <details>
 <summary>What the wipe does refuse, and where this was read</summary>

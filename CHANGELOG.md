@@ -9,8 +9,8 @@ deciding whether to trust a given release.
 ## [Unreleased]
 
 Proxmox VE 9.3 raised the storage API to 17 and added a SAN view that can wipe a
-LUN. Read from the shipped `libpve-storage-perl` 9.1.26; no node here runs 9.3
-yet, so nothing below has been driven on one.
+LUN. What has been driven on a 9.3 node is named where it is claimed; the rest is
+read from the shipped `libpve-storage-perl` rather than run.
 
 ### Fixed
 
@@ -41,6 +41,19 @@ yet, so nothing below has been driven on one.
   **warns**, which the same page said four sections further down. The site had
   already been corrected; both READMEs had not.
 
+### Added
+
+- **The storage dialog now has field labels, a display name and an advanced
+  section.** Proxmox VE 9.3 returns a plugin's whole schema from
+  `GET /plugins/storage/plugin`, so what a plugin declares for the dialog can be
+  read back instead of taken on trust, and this plugin declared none of it: every
+  `syno-` option showed its raw property name, and all eighteen of them sat in one
+  flat list. Four are what an operator has to supply and the rest now fold into the
+  advanced section; the device token DSM issues after a one-time-code login is
+  hidden, because there is nothing there for anyone to type. None of it can affect
+  a cluster running mixed versions: it belongs to the plugin's code rather than to
+  `storage.cfg`, so a node on an older release neither reads it nor writes it.
+
 ### Changed
 
 - **The storage API version claimed now goes up to 17**, which stops Proxmox VE 9.3
@@ -61,9 +74,11 @@ yet, so nothing below has been driven on one.
   name is derived from the storage id rather than written into the configuration. So
   the protection that remains is the node's own state. On the node running the guest,
   the open device refuses the wipe; on any other node it does not, and because the
-  target is shared every node lists every LUN of the storage. There is no hook
-  through which the plugin could declare ownership, so both READMEs and the site now
-  say to identify a LUN in SAN Manager before wiping it. Register entry R-29.
+  target is shared every node lists every LUN of the storage. That check reads a
+  property, so what is missing is a declaration rather than a mechanism; one of the
+  two target modes puts a separate target on every disk, and no single value
+  describes it. Both READMEs and the site say to identify a LUN in SAN Manager
+  before wiping it. Register entry R-29.
 
 ## [0.9.4] - 2026-08-12
 
