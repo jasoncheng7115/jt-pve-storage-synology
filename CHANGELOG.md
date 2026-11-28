@@ -58,6 +58,15 @@ read from the shipped `libpve-storage-perl` rather than run.
 
 ### Changed
 
+- **A storage added from the web interface now serves containers as well.** The
+  dialog pre-selects whatever a plugin declares as its default content, and this
+  plugin declared `images` alone, so a storage created from the dialog came out
+  without `rootdir` — the container wizard then did not list it, with no error
+  anywhere. The same value is what Proxmox VE falls back to for a storage whose
+  configuration carries no `content` line. Containers are supported, verified and
+  in every documented example; only the default withheld them. Read off the
+  rendered dialog rather than off the schema: `Content` now offers `Disk image,
+  Container`.
 - **The storage API version claimed now goes up to 17**, which stops Proxmox VE 9.3
   asking for an upgrade on every load. Nothing was needed for it: 15's additions
   belong to `snapshot-as-volume-chain`, which is not offered, and `volume_resize`

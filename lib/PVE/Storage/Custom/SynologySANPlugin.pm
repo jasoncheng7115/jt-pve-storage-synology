@@ -92,7 +92,15 @@ sub type { return 'synologysan' }
 
 sub plugindata {
     return {
-        content => [ { images => 1, rootdir => 1 }, { images => 1 } ],
+        # The second hash is two things at once, and the dialog is the half
+        # nothing had checked. It is what the storage dialog pre-selects, and
+        # it is what `parse_config` falls back to for a storage whose
+        # configuration carries no `content` line (`Plugin.pm:691`). With
+        # `images` alone, a storage added from the web interface came out
+        # without `rootdir` and the container wizard then did not list it, with
+        # no error anywhere — the same trap the documented examples carried
+        # when they passed `--content images`, arriving by a second route.
+        content => [ { images => 1, rootdir => 1 }, { images => 1, rootdir => 1 } ],
         format  => [ { raw => 1 }, 'raw' ],
 
         # The labels the storage dialog shows, and what it folds away.

@@ -257,4 +257,28 @@ subtest 'every option an operator can set carries a label, and the sets name rea
          . ' added without a new storage type, and a label would outlive that');
 };
 
+# --- the content default, which is a declaration with two readers -----------
+#
+# `plugindata`'s second content hash is what the storage dialog pre-selects and
+# what `parse_config` falls back to for a storage with no `content` line. A
+# declaration of `images` alone made a storage added from the web interface
+# serve no containers, silently — `rootdir` was in the FIRST hash for the whole
+# life of the project, so the capability was declared and the default withheld
+# it. Pinned here because reading it back needs a 9.3 node and this suite runs
+# anywhere.
+
+subtest 'the content default offers everything the content list allows' => sub {
+    my ($valid, $default) = $src =~ /\n\s*content => \[ \{([^}]*)\}, \{([^}]*)\} \],/;
+    ok(defined $default, 'the content declaration is where it is expected');
+
+    my %valid   = map { $_ => 1 } ($valid   =~ /(\w+)\s*=>\s*1/g);
+    my %default = map { $_ => 1 } ($default =~ /(\w+)\s*=>\s*1/g);
+
+    ok($valid{images} && $valid{rootdir}, 'both content types are allowed');
+
+    is_deeply([sort keys %default], [sort keys %valid],
+              'and both are pre-selected: a storage added from the dialog serves'
+            . ' containers, which the first hash has always claimed it can');
+};
+
 done_testing();

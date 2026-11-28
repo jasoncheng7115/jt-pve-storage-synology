@@ -21,6 +21,7 @@ Proxmox VE 9.3 把儲存 API 提高到 17，並新增了一個可以抹除 LUN �
 
 ### 變更
 
+- **從網頁介面新增的 storage，現在也服務容器**。對話框預先勾選的是 plugin 宣告的預設 content，而這個 plugin 宣告的只有 `images`，所以從對話框建出來的 storage 沒有 `rootdir`，容器精靈就不會列出它，而且任何地方都不會有錯誤訊息。同一個值也是 Proxmox VE 在一個 storage 的設定沒有 `content` 這一行時的退路。容器一直都支援、也驗證過，文件裡每一個範例都帶著它；少的只有預設值。這是從畫面上讀到的，不是把結構讀回來核對的：`Content` 現在提供的是 `Disk image, Container`。
 - **宣告的儲存 API 版本上限提高到 17**，Proxmox VE 9.3 就不會每次載入都要求升級。為此不需要改任何東西：15 新增的東西屬於 `snapshot-as-volume-chain`，這個 plugin 不提供，而 `volume_resize` 本來就直接拒絕快照；16 自己的說明就排除了「實作 `alloc_image` 與 `rename_volume` 而不呼叫基底實作」的 plugin，而這個 plugin 整份檔案沒有一個 `SUPER::`；17 則接受 `parse_volname` 回答的 `images`，因為 `PVE::Storage::Common::vtype_matches` 會把三個新的 volume 類型對應到它。版本仍然是對節點協商出來的，從不寫死。
 
 ### 文件
