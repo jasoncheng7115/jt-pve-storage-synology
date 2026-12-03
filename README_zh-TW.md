@@ -316,6 +316,14 @@ pvesm add synologysan mysyno \
     --nodes         pve1,pve2,pve3    # 選用：限制在這幾個節點
 ```
 
+### 從網頁介面新增
+
+從 Proxmox VE 9.3 開始，這個對話框是用 plugin 自己宣告的內容建出來的，所以欄位上是名稱，不是屬性 id：**資料中心 → Storage → 增加**，然後在 Custom Plugins 這一組裡選 **Synology SAN**。除了 storage ID 之外，要填的只有四個：DSM Address、DSM Account、Password、DSM Volume。其餘十三個收進**進階**裡，各自的預設值就顯示在空白欄位上；「內容」預先選好的是磁碟映像和容器兩種，所以從這裡新增出來的 storage，和上面那道指令一致。DSM 在一次性驗證碼登入之後發出的裝置權杖完全不會出現，因為那裡沒有東西需要任何人輸入。
+
+![Synology SAN 的新增對話框，已勾選進階：基本區是 DSM Address、DSM Account、Password、DSM Volume，進階區十三個欄位各自顯示預設值](docs/images/storage-dialog-zh.png)
+
+更早的版本沒有附自訂 storage 型別的編輯器，在那些版本上只能從指令列新增。
+
 ### 限定可用節點
 
 `nodes` 是 Proxmox VE 自己的屬性，不是 `syno-` 開頭的，而它在這裡和在其他 storage 上一樣有效：

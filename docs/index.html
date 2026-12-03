@@ -735,6 +735,25 @@
         <span class="lang-zh"><strong>密碼不會進到 <code>/etc/pve/storage.cfg</code>。</strong>它對 Proxmox VE 宣告為機密屬性，所以 PVE 會把它拿掉並交給 plugin，由 plugin 寫入 <code>/etc/pve/priv/storage/&lt;storage&gt;.syno</code>，權限 <code>0600</code>、只有 root、並由叢集檔案系統複寫到每個節點。</span>
     </div>
 
+    <h3 class="subsection-title"><span class="lang-en">Adding it from the web interface</span><span class="lang-zh">從網頁介面新增</span></h3>
+
+    <p>
+        <span class="lang-en">From Proxmox VE 9.3 the dialog is built out of what the plugin declares, so its fields carry names rather than property ids: <strong>Datacenter → Storage → Add</strong>, then <strong>Synology SAN</strong> under <strong>Custom Plugins</strong>. Besides the storage ID, four fields are all it needs: DSM Address, DSM Account, Password and DSM Volume. The other thirteen fold into <strong>Advanced</strong>, each showing its default in the empty field, and <code>Content</code> arrives with both <code>images</code> and <code>rootdir</code> already selected, so a storage added here matches the command above. The device token DSM issues after a one-time-code login is not offered at all, because there is nothing there for anyone to type.</span>
+        <span class="lang-zh">從 Proxmox VE 9.3 開始，這個對話框是用 plugin 自己宣告的內容建出來的，所以欄位上是名稱，不是屬性 id：<strong>資料中心 → Storage → 增加</strong>，然後在 <strong>Custom Plugins</strong> 這一組裡選 <strong>Synology SAN</strong>。除了 storage ID 之外，要填的只有四個：DSM Address、DSM Account、Password、DSM Volume。其餘十三個收進<strong>進階</strong>裡，各自的預設值就顯示在空白欄位上；「內容」預先選好的是磁碟映像和容器兩種，所以從這裡新增出來的 storage，和上面那道指令一致。DSM 在一次性驗證碼登入之後發出的裝置權杖完全不會出現，因為那裡沒有東西需要任何人輸入。</span>
+    </p>
+
+    <div class="diagram">
+        <img src="images/storage-dialog-en.png" class="lang-en"
+             alt="The Add: Synology SAN dialog with Advanced ticked: DSM Address, DSM Account, Password and DSM Volume in the basic section, and thirteen advanced fields showing their defaults">
+        <img src="images/storage-dialog-zh.png" class="lang-zh"
+             alt="Synology SAN 的新增對話框，已勾選進階：基本區是 DSM Address、DSM Account、Password、DSM Volume，進階區十三個欄位各自顯示預設值">
+    </div>
+
+    <p>
+        <span class="lang-en">Earlier versions ship no editor for a custom storage type, so on those the command line is the only way to add one.</span>
+        <span class="lang-zh">更早的版本沒有附自訂 storage 型別的編輯器，在那些版本上只能從指令列新增。</span>
+    </p>
+
     <h3 class="subsection-title"><span class="lang-en">Finding the snapshots in SAN Manager</span><span class="lang-zh">在 SAN Manager 裡找到快照</span></h3>
 
     <p>

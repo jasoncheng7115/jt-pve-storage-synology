@@ -500,6 +500,23 @@ pvesm add synologysan mysyno \
     --nodes         pve1,pve2,pve3    # optional: restrict to these nodes
 ```
 
+### Adding it from the web interface
+
+From Proxmox VE 9.3 the dialog is built out of what the plugin declares, so its
+fields carry names rather than property ids: **Datacenter → Storage → Add**,
+then **Synology SAN** under *Custom Plugins*. Besides the storage ID, four
+fields are all it needs: DSM Address, DSM Account, Password and DSM Volume. The
+other thirteen fold into **Advanced**, each showing its default in the empty
+field, and `Content` arrives with both `images` and `rootdir` already selected,
+so a storage added here matches the command above. The device token DSM issues
+after a one-time-code login is not offered at all, because there is nothing
+there for anyone to type.
+
+![The Add: Synology SAN dialog with Advanced ticked: DSM Address, DSM Account, Password and DSM Volume in the basic section, and thirteen advanced fields showing their defaults](docs/images/storage-dialog-en.png)
+
+Earlier versions ship no editor for a custom storage type, so on those the
+command line is the only way to add one.
+
 ### Restricting it to certain nodes
 
 `nodes` is Proxmox VE's own property, not a `syno-` one, and it works here like on

@@ -79,6 +79,10 @@ read from the shipped `libpve-storage-perl` rather than run.
 
 ### Documentation
 
+- **Both READMEs and the site now show the storage dialog**, with a screenshot of
+  it in each language: which four fields it asks for, what folds into the advanced
+  section, and the note that a custom storage type has no editor before Proxmox VE
+  9.3, where the command line is the only way to add one.
 - **Proxmox VE 9.3's SAN view can offer a LUN of this storage for wiping, and that
   is worth knowing before upgrading.** Its guard against wiping a LUN a storage is
   using reads that storage's `target` property, and this plugin has none: the target
